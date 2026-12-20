@@ -305,18 +305,47 @@ if (insta) {
   logo.src = "instagram.png";
 }
 function previewOrder() {
-  $("#prev").textContent = cart.map(x => `${x.qty} x ${x.name} (${x.size}, ${x.color}) — ${money(unitPrice(x) * x.qty)}`).join("\n") + "\nTotal: " + money(sum()) + (envOf2() ? " (sin envío)" : "");
+  $("#prev").textContent = cart.map(x => `${x.qty} x ${x.name} (${x.size}, ${x.color}) — ${money(unitPrice(x) * x.qty)}`).join("\n") + "\nTotal: " + money(sum()) + (envOf2() ? (shipCost() ? "\nEnvío (" + shipLabel(shipSel) + "): " + money(shipCost()) + "\nTotal con envío: " + money(sum() + shipCost()) : shipSel && shipSel.type === "moto" ? " (sin envío, moto a cotizar)" : " (sin envío)") : "");
 }
 const envOf2 = () => delivery === "Envío";
+// ---- Cotización de envío (Correo Argentino) ----
+let shipSel = null, shipKey = "";
+const cartKey = cp => cp + "|" + cart.map(x => x.vid + ":" + x.qty).join(",");
+const quotable = () => cart.length > 0 && cart.every(x => { const p = products.find(p => p.id === x.pid); return p && p.ship_weight > 0 && p.ship_length > 0 && p.ship_width > 0 && p.ship_height > 0; });
+const shipLabel = o => o.type === "moto" ? "Moto (Uber o DiDi)" : o.type === "D" ? "Correo Argentino a domicilio" : "Correo Argentino a sucursal";
+const shipOk = () => shipSel && shipSel.type !== "moto" && shipKey === cartKey($("#cp").value.trim());
+const shipCost = () => (envOf2() && shipOk()) ? shipSel.price : 0;
+function shipUi() {
+  const env = envOf2(), q = env && quotable();
+  $("#ship-quote").hidden = !q;
+  if (!q || (shipSel && shipSel.type !== "moto" && !shipOk())) { shipSel = null; if (!q) $("#ship-opts").innerHTML = ""; else $("#ship-opts").innerHTML = ""; }
+}
+$("#cotizar").onclick = async () => {
+  const cp = $("#cp").value.trim(), box = $("#ship-opts"), b = $("#cotizar");
+  if (!/^\d{4}$/.test(cp)) { box.innerHTML = '<p class="fine">Poné tu código postal de 4 números.</p>'; return; }
+  b.disabled = true; b.textContent = "Cotizando…"; box.innerHTML = "";
+  let res = null;
+  try { res = await sb.functions.invoke("cotizar-envio", { body: { cp, items: cart.map(x => ({ variant_id: x.vid, qty: x.qty })) } }); } catch (e) { res = { error: e }; }
+  b.disabled = false; b.textContent = "Cotizar envío";
+  const opts = res && !res.error && res.data && res.data.options;
+  const moto = '<label class="so"><input type="radio" name="ship" value="moto"> Moto (Uber o DiDi) · te lo cotizamos por WhatsApp</label>';
+  if (!opts || !opts.length) { box.innerHTML = '<p class="fine">No pudimos cotizar el envío con Correo ahora. Te lo pasamos por WhatsApp.</p>' + moto; }
+  else box.innerHTML = opts.map((o, i) => `<label class="so"><input type="radio" name="ship" value="${i}"> ${esc(shipLabel(o))} · <b>${money(o.price)}</b>${o.min ? " · " + (o.max && o.max !== o.min ? o.min + " a " + o.max : o.min) + " días" : ""}</label>`).join("") + moto;
+  shipSel = null; shipKey = cartKey(cp); window.__shipOpts = opts || [];
+  box.querySelectorAll("input[name=ship]").forEach(r => r.onchange = () => { shipSel = r.value === "moto" ? { type: "moto" } : Object.assign({ cp }, window.__shipOpts[+r.value]); previewOrder(); });
+  previewOrder();
+};
+$("#cp").oninput = () => { if (shipSel) { shipUi(); previewOrder(); } };
+(() => { const s = document.createElement("style"); s.textContent = ".sq-row{display:flex;gap:8px;align-items:flex-end}.sq-row label{flex:1}.sq-row button{padding:10px 12px;white-space:nowrap}.so{display:flex;gap:8px;align-items:center;margin:6px 0;font-size:.95em}"; document.head.appendChild(s); })();
 $("#checkout").onclick = () => {
   closeCart();
-  delivery = $("#delivery").value; renderCart(); previewOrder();
+  delivery = $("#delivery").value; shipUi(); renderCart(); previewOrder();
   $("#order-msg").textContent = ""; $("#dlg").showModal();
 };
 $("#close-dlg").onclick = () => $("#dlg").close();
-$("#delivery").onchange = e => { const env = e.target.value === "Envío"; $("#addr-wrap").hidden = !env; $("#ship-note").hidden = !env; $("#address").required = env; $("#pay-wrap").hidden = env; $("#pay").disabled = env; delivery = e.target.value; renderCart(); previewOrder(); };
+$("#delivery").onchange = e => { const env = e.target.value === "Envío"; $("#addr-wrap").hidden = !env; $("#ship-note").hidden = !env; $("#address").required = env; $("#pay-wrap").hidden = env; $("#pay").disabled = env; delivery = e.target.value; shipUi(); renderCart(); previewOrder(); };
 const envOf = d => d.get("delivery") === "Envío";
-const noteOf = d => (envOf(d) ? "[Envío a cotizar] " : "[Pago: " + d.get("pay") + "] ") + (d.get("notes") || "");
+const noteOf = d => (envOf(d) ? (shipOk() ? "[Envío: " + shipLabel(shipSel) + " $" + shipSel.price + ", CP " + shipSel.cp + "] " : shipSel && shipSel.type === "moto" ? "[Envío: moto, a cotizar] " : "[Envío a cotizar] ") : "[Pago: " + d.get("pay") + "] ") + (d.get("notes") || "");
 $("#form").addEventListener("submit", async e => {
   e.preventDefault(); const d = new FormData(e.target), btn = $("#send"), msg = $("#order-msg"); msg.style.color = ""; msg.textContent = "";
   if (!cart.length) return; btn.disabled = true; btn.textContent = "Preparando pedido…";
@@ -324,7 +353,7 @@ $("#form").addEventListener("submit", async e => {
   btn.disabled = false; btn.textContent = "Enviar pedido por WhatsApp";
   if (error) { msg.textContent = error.message + " Revisá tu carrito."; await load(); return; }
   const lines = data.items.map((x, i) => `${i + 1}. ${x.name} - Talle ${x.size} - Color ${x.color}\n    ${x.qty} x ${money(x.price)} = ${money(x.price * x.qty)}`).join("\n");
-  const text = `*PEDIDO ZENITH IMPORTADOS* #${data.code}\n\n*Cliente:* ${d.get("name")}\n*Teléfono:* ${d.get("phone")}\n*Entrega:* ${d.get("delivery")}${envOf(d) ? " (a cotizar)" : "\n*Pago:* " + d.get("pay")}${d.get("address") ? "\n*Dirección:* " + d.get("address") : ""}\n\n*Productos:*\n${lines}\n\n*TOTAL: ${money(data.total)}*${envOf(d) ? " (sin envío)" : ""}${d.get("notes") ? "\n\n*Notas:* " + d.get("notes") : ""}\n\nQuedo atento/a a la confirmación de stock y al link de pago. ¡Gracias!`;
+  const text = `*PEDIDO ZENITH IMPORTADOS* #${data.code}\n\n*Cliente:* ${d.get("name")}\n*Teléfono:* ${d.get("phone")}\n*Entrega:* ${d.get("delivery")}${envOf(d) ? " (a cotizar)" : "\n*Pago:* " + d.get("pay")}${d.get("address") ? "\n*Dirección:* " + d.get("address") : ""}\n\n*Productos:*\n${lines}\n\n*TOTAL: ${money(data.total)}*${envOf(d) ? (shipOk() ? " (productos)\n*TOTAL CON ENVÍO: " + money(data.total + shipSel.price) + "*" : " (sin envío)") : ""}${d.get("notes") ? "\n\n*Notas:* " + d.get("notes") : ""}\n\nQuedo atento/a a la confirmación de stock y al link de pago. ¡Gracias!`;
   const url = `https://wa.me/${Z.WHATSAPP}?text=${encodeURIComponent(text)}`;
   cart = []; save(); renderCart(); load();
   msg.style.color = "#1f6b3a"; msg.innerHTML = `Pedido #${esc(data.code)} listo. <a href="${esc(url)}" target="_blank" rel="noopener">Si WhatsApp no se abrió, tocá acá</a>. Recordá tocar “Enviar” dentro de WhatsApp.`;

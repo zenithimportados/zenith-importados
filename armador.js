@@ -6,7 +6,7 @@
   const isTee = p => /remera/i.test(text(p));
   const isShort = p => /short/i.test(text(p)) && !isTee(p);
   const sel = { top: {}, bot: {} };
-  let sec, link;
+  let sec, link, btn, open = false;
   const list = k => products.filter(p => isAvail(p) && (k === "top" ? isTee(p) : isShort(p)));
   const colorsOf = p => [...new Set(inStock(p).map(v => v.color))];
   const sizesOf = (p, c) => inStock(p).filter(v => v.color === c).map(v => v.size).sort(sizeSort);
@@ -27,6 +27,9 @@
   #armador .arm-im img{max-width:100%;max-height:100%;object-fit:contain;display:block;filter:drop-shadow(0 3px 7px rgba(0,0,0,.35))}
   #armador .arm-hint{text-align:center;font-size:12px;color:#5b5850;margin:-8px 0 14px}
   #armador .arm-blk{background:#fff;border:1px solid var(--line);padding:14px;margin-bottom:12px}
+  .arm-cta{display:block;width:100%;margin:0 0 16px;padding:14px 16px;background:var(--carbon);color:var(--ivory);border:0;font:800 16px/1.2 'Archivo',sans-serif;letter-spacing:.5px;cursor:pointer;text-align:left}
+  .arm-cta small{display:block;font-weight:400;font-size:13px;opacity:.85;margin-top:3px}
+  #armador .arm-x{float:right;background:transparent;border:1px solid var(--line);padding:6px 12px;cursor:pointer}
   #armador .arm-blk h3{margin:0 0 6px;font:800 18px/1.2 'Archivo',sans-serif}
   #armador .arm-l{margin:10px 0 4px;font-size:12px;font-weight:700;color:#5b5850}
   #armador .arm-ch{display:flex;flex-wrap:wrap;gap:6px}
@@ -46,22 +49,31 @@
     const top = fix("top"), bot = fix("bot");
     if (!sec) {
       sec = document.createElement("section"); sec.className = "block"; sec.id = "armador";
-      $("#catalogo").insertAdjacentElement("afterbegin", sec);
+      btn = document.createElement("button"); btn.type = "button"; btn.className = "arm-cta"; btn.id = "arm-open";
+      btn.innerHTML = "Armá tu conjunto<small>Elegí remera y short, y mirá cómo queda</small>";
+      btn.onclick = () => toggle(true);
+      $("#catalogo").insertAdjacentElement("afterbegin", sec); $("#catalogo").insertAdjacentElement("afterbegin", btn);
       const menu = document.querySelector(".menu");
-      if (menu) { menu.insertAdjacentHTML("afterbegin", '<a href="#armador" id="arm-link">Armá tu conjunto</a>'); link = $("#arm-link"); }
+      if (menu) { menu.insertAdjacentHTML("afterbegin", '<a href="#armador" id="arm-link">Armá tu conjunto</a>'); link = $("#arm-link"); link.onclick = e => { e.preventDefault(); toggle(true); }; }
       sec.addEventListener("click", onClick);
     }
-    const ok = !!(top && bot); sec.hidden = !ok; if (link) link.hidden = !ok;
+    const ok = !!(top && bot); sec.hidden = !(ok && open); btn.hidden = !ok || open; if (link) link.hidden = !ok;
     if (!ok) return;
     const msg = sec.querySelector(".msg")?.textContent || "";
-    sec.innerHTML = `<h2>Armá tu conjunto</h2><p>Elegí la remera y el short, y mirá cómo queda.</p>
+    sec.innerHTML = `<button type="button" class="arm-x" id="arm-close">Cerrar</button><h2>Armá tu conjunto</h2><p>Elegí la remera y el short, y mirá cómo queda.</p>
       <div class="arm-pv">${img(top, top.p.name)}${img(bot, bot.p.name)}</div><p class="arm-hint">Tocá una foto para verla grande</p>
       ${block("top", "Remera", top)}${block("bot", "Short", bot)}
       <div class="arm-tot"><span>Total del conjunto</span><strong>${money(top.p.price + bot.p.price)}</strong></div>
       <button type="button" class="add arm-add" id="arm-add">Agregar conjunto al carrito</button><p class="msg" role="status">${esc(msg)}</p>`;
   }
 
+  function toggle(v) {
+    open = v; render();
+    if (v) sec.scrollIntoView({ behavior: "smooth", block: "start" }); else btn.scrollIntoView({ block: "center" });
+  }
+
   function onClick(e) {
+    if (e.target.id === "arm-close") { toggle(false); return; }
     if (e.target.matches(".arm-im img")) { const c = fix(e.target.closest(".arm-im").nextElementSibling ? "top" : "bot"); if (c) openViewer(c.p.name + " · " + c.color, [e.target.getAttribute("src")]); return; }
     const b = e.target.closest("[data-arm]");
     if (b) { const s = sel[b.dataset.arm]; s[b.dataset.f] = b.dataset.v; if (b.dataset.f === "pid") { delete s.color; delete s.size; } render(); return; }

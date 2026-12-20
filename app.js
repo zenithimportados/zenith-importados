@@ -14,7 +14,9 @@ const inStock = p => (p.variants || []).filter(v => v.qty > 0);
 const isAvail = p => !p.sold_out && inStock(p).length > 0;
 const findV = (p, size, color) => (p.variants || []).find(v => v.size === size && v.color === color);
 
-const rank = p => /short/i.test(p.category || "") ? 0 : /conjunto/i.test(p.category || "") ? 1 : 2;
+// Nuevo ingreso en portada: productos cuyo nombre tenga esta palabra (cambiala acá si querés destacar otra línea).
+const NUEVO = /mixed\s*emotion/i, esNuevo = p => NUEVO.test(p.name || "");
+const rank = p => /short/i.test(p.category || "") ? 0 : /conjunto/i.test(p.category || "") ? 1 : /remera/i.test((p.category || "") + " " + (p.name || "")) ? 2 : 3;
 const lowStock = p => inStock(p).reduce((s, v) => s + v.qty, 0) <= 2;
 const priceHtml = p => p.price < p.base ? `<strong><s>${money(p.base)}</s> ${money(p.price)}</strong>` : `<strong>${money(p.price)}</strong>`;
 // ---- Combos ("llevando 2, cada uno a $X"). El navegador solo muestra: el servidor (create_order) recalcula el precio final. ----
@@ -48,7 +50,7 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 .combo-banner{background:var(--accent,#1b1b1c);color:#fff;padding:12px 14px;margin:0 0 16px;line-height:1.35;overflow-wrap:anywhere}.combo-banner b{background:#fff;color:var(--accent,#1b1b1c);padding:1px 8px;margin:0 2px}.combo-banner span{display:block;font-size:.9em;opacity:.9;margin-top:4px}
 .combo-tag{display:block;margin:0 0 6px;padding:4px 8px;background:#e3ddcf;font-weight:700;font-size:13px}
 .combo-note{padding:8px 16px 0}.combo-note-i{margin:0 0 6px;padding:8px 10px;background:#e3ddcf;font-size:14px}.combo-note-i.ok{background:#dcebdf;color:#17603a}
-.combo-px{color:#8a2d20}</style>`);
+.combo-px{color:#8a2d20}.badge.new{background:#1f6b3a}.new-tag{display:block;margin:0 0 6px;padding:4px 8px;background:#1f6b3a;color:#fff;font-weight:700;font-size:13px}</style>`);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let promoTimer, clockTimer, slideTimer, slide = 0;
 function timeLeft(date) {
@@ -79,11 +81,11 @@ function showPromos(list) {
   draw(); if (list.length > 1) promoTimer = setInterval(draw, 4500);
 }
 function renderCarousel() {
-  const list = [...products].sort((x, y) => rank(x) - rank(y)).filter(p => pics(p)[0]), box = $("#carousel"); clearInterval(slideTimer);
+  const list = [...products].sort((x, y) => (esNuevo(y) - esNuevo(x)) || (rank(x) - rank(y))).filter(p => pics(p)[0]), box = $("#carousel"); clearInterval(slideTimer);
   box.hidden = !list.length; if (!list.length) return;
   box.innerHTML = list.map(p => { const src = esc(imgSrc(pics(p)[0])), ok = isAvail(p);
     return `<article class="slide"><img class="bg" src="${src}" alt=""><img class="shot" src="${src}" alt="${esc(p.name)}">
-    <div class="txt"><span class="kicker">${esc(p.category || "Colección")} · Temporada 2026/27</span><h2>${esc(p.name)}</h2>${ok ? priceHtml(p) : "<strong>Sin stock por ahora</strong>"}
+    <div class="txt"><span class="kicker">${esNuevo(p) ? "Nuevo lanzamiento · Calidad 1:1" : esc(p.category || "Colección") + " · Temporada 2026/27"}</span><h2>${esc(p.name)}</h2>${ok ? priceHtml(p) : "<strong>Sin stock por ahora</strong>"}
     <button type="button" class="btn" data-go="${esc(p.id)}">${ok ? "Comprar" : "Ver"}</button></div></article>`; }).join("")
     + (list.length > 1 ? `<div class="dots">${list.map((p, i) => `<button type="button" data-n="${i}" aria-label="${esc(p.name)}"></button>`).join("")}</div>` : "");
   const draw = n => { slide = (n + list.length) % list.length;
@@ -147,18 +149,18 @@ function renderProducts() {
   const cardHtml = ({ p, only }) => {
     const ok = isAvail(p), cover = only ? colorPhoto(p, only) : pics(p)[0];
     const colors = only ? [only] : [...new Set(inStock(p).map(v => v.color))];
-    return `<article class="card ${ok ? "" : "out"}" data-id="${esc(p.id)}" ${only ? `data-only="${esc(only)}"` : ""}><div class="ph"><button type="button" class="fav ${favs.includes(p.id) ? "on" : ""}" aria-pressed="${favs.includes(p.id)}" aria-label="Guardar en favoritos">♥</button><img class="main" src="${esc(imgSrc(cover))}" alt="${esc(p.name)}" loading="lazy">${ok ? (lowStock(p) ? '<span class="badge low">Últimas unidades</span>' : "") : '<span class="badge">Agotado</span>'}</div>${!only && pics(p).length > 1 ? `<div class="thumbs">${pics(p).map((u, i) => `<img src="${esc(imgSrc(u))}" alt="Foto ${i + 1}" class="${i ? "" : "on"}">`).join("")}</div>` : ""}
-    <div class="meta"><h3>${esc(p.name)}${only ? ` · ${esc(only)}` : ""}</h3>${priceHtml(p)}</div>${comboTag(p)}<p class="desc">${esc(p.description)}</p>${p.guide_url ? '<button type="button" class="chip guide-btn">Ver guía de detalles</button>' : ""}
+    return `<article class="card ${ok ? "" : "out"}" data-id="${esc(p.id)}" ${only ? `data-only="${esc(only)}"` : ""}><div class="ph"><button type="button" class="fav ${favs.includes(p.id) ? "on" : ""}" aria-pressed="${favs.includes(p.id)}" aria-label="Guardar en favoritos">♥</button><img class="main" src="${esc(imgSrc(cover))}" alt="${esc(p.name)}" loading="lazy">${ok ? (lowStock(p) ? '<span class="badge low">Últimas unidades</span>' : esNuevo(p) ? '<span class="badge new">Nuevo ingreso</span>' : "") : '<span class="badge">Agotado</span>'}</div>${!only && pics(p).length > 1 ? `<div class="thumbs">${pics(p).map((u, i) => `<img src="${esc(imgSrc(u))}" alt="Foto ${i + 1}" class="${i ? "" : "on"}">`).join("")}</div>` : ""}
+    <div class="meta"><h3>${esc(p.name)}${only ? ` · ${esc(only)}` : ""}</h3>${priceHtml(p)}</div>${esNuevo(p) ? '<span class="new-tag">Nuevo ingreso · Calidad 1:1</span>' : ""}${comboTag(p)}<p class="desc">${esc(p.description)}</p>${p.guide_url ? '<button type="button" class="chip guide-btn">Ver guía de detalles</button>' : ""}
     ${ok ? `<div class="colors">${colors.map((c, i) => `<button type="button" class="chip color ${i ? "" : "on"}" data-color="${esc(c)}">${esc(c)}</button>`).join("")}</div>
     <div class="sel"><label>Talle<select class="size"></select></label>
     <label>Cant.<input class="q" type="number" min="1" value="1" inputmode="numeric"></label></div>
     <button class="add">Agregar al carrito</button><p class="msg" role="status"></p>` : ""}
     <div class="links"><a href="https://wa.me/${Z.WHATSAPP}?text=${encodeURIComponent((ok ? "Hola Zenith, quiero consultar por " : "Hola Zenith, avisame cuando vuelva ") + p.name)}" target="_blank" rel="noopener">${ok ? "Consultar" : "Avisame cuando vuelva"}</a><a href="https://wa.me/?text=${encodeURIComponent("Mirá " + p.name + " en Zenith: " + location.origin + location.pathname + "?p=" + p.id)}" target="_blank" rel="noopener">Compartir</a></div></article>`;
   };
-  const groups = [["shorts", "Shorts"], ["conjuntos", "Conjuntos"], ["mas", "Más productos"]];
+  const groups = [["shorts", "Shorts"], ["conjuntos", "Conjuntos"], ["remeras", "Remeras"], ["mas", "Más productos"]];
   const cardsOf = p => wanted ? [...new Set(inStock(p).filter(v => v.size === wanted).map(v => v.color))].map(only => ({ p, only })) : [{ p }];
   $("#grid").innerHTML = groups.map(([id, title], i) => { const items = list.filter(p => rank(p) === i).flatMap(cardsOf);
-    if (id === "mas" && !items.length) return "";
+    if ((id === "mas" || id === "remeras") && !items.length) return "";
     return `<section class="block" id="${id}"><h2>${title}</h2>${comboBanner(items.map(x => x.p))}${items.length ? `<div class="grid">${items.map(cardHtml).join("")}</div>` : `<p>${t || wanted || onlyFavs ? "No hay productos con ese filtro." : "Pronto sumamos novedades."}</p>`}</section>`; }).join("");
   document.querySelectorAll(".card:not(.out)").forEach(card => card.dataset.only ? refill(card) : initCard(card));
   if (wanted) document.querySelectorAll(".card:not(.out)").forEach(card => {

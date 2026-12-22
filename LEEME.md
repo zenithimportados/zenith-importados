@@ -58,3 +58,12 @@ insert into admins (user_id) select id from auth.users where email = 'TU_EMAIL';
 - Las claves de `config.js` son públicas por diseño. La seguridad está en las reglas de la base: solo tu usuario puede modificar productos, stock y pedidos.
 - La tienda calcula precios y revisa stock en el servidor, así que nadie puede alterarlos desde el navegador.
 - Abrir WhatsApp no envía el pedido: el cliente debe tocar Enviar. Por eso vas a ver pedidos en el panel que nunca llegan por WhatsApp; cancelalos.
+
+
+## Administración: finanzas y envíos
+1. En Supabase → SQL Editor → New query, pegá todo el archivo `administracion.sql` y tocá Run. Esto agrega el historial de compras y los campos privados para los envíos.
+2. Subí los archivos actualizados del ZIP al mismo repositorio de GitHub, reemplazando los existentes.
+3. Entrá a `admin.html`. Aparece la pestaña **Finanzas**, donde registrás cada compra, cantidad, costo unitario, envío del proveedor y otros gastos. Las ventas se reflejan al marcar pedidos como **Pagado**, **Preparando** o **Entregado**.
+4. En **Pedidos**, abrí “Datos de envío · Correo Argentino” para completar destinatario, dirección, peso, medidas, costo cotizado y seguimiento. El número de seguimiento es opcional hasta que Correo Argentino lo proporcione.
+
+**Importante:** el panel no inventa cotizaciones de Correo Argentino ni importa inversiones anteriores automáticamente. Cargá las compras históricas con sus importes reales. El resultado mostrado es ventas cobradas menos compras registradas, no una ganancia contable definitiva. Los datos de despacho quedan protegidos por las políticas de administración de `orders`.

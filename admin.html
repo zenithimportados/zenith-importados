@@ -33,6 +33,7 @@ dialog{border:0;padding:18px;width:min(380px,calc(100% - 24px));background:var(-
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
 .ph{padding:0;border:3px solid transparent;background:none}.ph.on{border-color:var(--carbon)}.ph span{display:block;font-size:12px;font-weight:600;max-width:90px;padding:3px}.ph img{width:90px;height:110px;object-fit:cover;display:block;pointer-events:none}
 .sizes{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin:10px 0}.sz{border:1px solid var(--line);padding:8px}.sz label{margin:0}.sz input[type=checkbox]{width:20px;height:20px;vertical-align:middle}
+@media(max-width:600px){.two{grid-template-columns:1fr}table{display:block;overflow-x:auto;white-space:nowrap}}
 </style></head><body>
 <div id="login" hidden><div class="box"><h2 style="margin-top:0">Panel de Zenith</h2>
 <form id="lf"><label>Email<input name="e" type="email" required autocomplete="username"></label>
@@ -45,6 +46,13 @@ dialog{border:0;padding:18px;width:min(380px,calc(100% - 24px));background:var(-
 <div id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="config.js"></script><script src="admin.js?v=13"></script><script src="ventas.js?v=16"></script><script src="extras.js?v=1"></script><script src="panel.js?v=1"></script><script src="combos.js?v=1"></script>
-<script src="envios.js?v=1"></script><script src="administracion.js?v=1"></script>
+<script src="config.js"></script>
+<script src="admin.js?v=13"></script>
+<script src="finanzas.js?v=1"></script>
+<script src="ventas.js?v=16"></script>
+<script src="extras.js?v=1"></script>
+<script src="panel.js?v=1"></script>
+<script src="combos.js?v=1"></script>
+<script src="envios.js?v=1"></script>
+<script src="administracion.js?v=1"></script>
 </body></html>

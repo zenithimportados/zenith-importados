@@ -58,6 +58,16 @@
 <label id="pay-wrap">Método de pago<select name="pay" id="pay"><option>Transferencia</option><option>Mercado Pago</option><option>Efectivo</option></select></label>
 <p class="fine" id="ship-note" hidden><b>Envío a cargo del comprador.</b> Podés recibirlo por Correo Argentino o por motomensajería (Uber o DiDi). El costo no está incluido en el total de los productos.</p>
 <div id="ship-quote" hidden><div class="sq-row"><label>Código postal<input id="cp" inputmode="numeric" maxlength="4" autocomplete="postal-code" placeholder="Ej: 1704"></label><button type="button" id="cotizar">Cotizar envío</button></div><div id="ship-opts"></div></div>
+<div id="ship-data" hidden>
+<p class="fine"><b>Datos para el envío por Correo Argentino.</b> Los usamos solo para cargar tu envío.</p>
+<label>DNI<input name="dni" id="dni" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="Solo números"></label>
+<label>Email<input name="email" id="email" type="email" maxlength="60" autocomplete="email"></label>
+<label>Provincia<select name="prov" id="prov"><option value="">Elegí tu provincia</option><option>Ciudad Autónoma de Buenos Aires</option><option>Provincia de Buenos Aires</option><option>Catamarca</option><option>Chaco</option><option>Chubut</option><option>Córdoba</option><option>Corrientes</option><option>Entre Ríos</option><option>Formosa</option><option>Jujuy</option><option>La Pampa</option><option>La Rioja</option><option>Mendoza</option><option>Misiones</option><option>Neuquén</option><option>Río Negro</option><option>Salta</option><option>San Juan</option><option>San Luis</option><option>Santa Cruz</option><option>Santa Fe</option><option>Santiago del Estero</option><option>Tierra del Fuego</option><option>Tucumán</option></select></label>
+<label>Localidad<input name="loc" id="loc" maxlength="35" autocomplete="address-level2"></label>
+<label id="branch-wrap" hidden>Sucursal que te queda cómoda (barrio o dirección)<input name="branch" id="branch" maxlength="60"></label>
+<div id="home-wrap"><label>Calle<input name="calle" id="calle" maxlength="40" autocomplete="address-line1"></label>
+<div class="sq-row"><label>Número<input name="num" id="num" inputmode="numeric" maxlength="8"></label><label>Piso<input name="piso" id="piso" maxlength="5"></label><label>Depto<input name="depto" id="depto" maxlength="5"></label></div></div>
+</div>
 <label id="addr-wrap" hidden>Dirección y localidad<input name="address" id="address" autocomplete="street-address" maxlength="160"></label>
 <label>Notas (opcional)<textarea name="notes" rows="2" maxlength="300"></textarea></label>
 <div class="prev" id="prev"></div>
@@ -66,5 +76,5 @@
 <p class="fine">Se abrirá WhatsApp con tu pedido listo. Para que llegue, tocá “Enviar” dentro de WhatsApp.</p>
 </form></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=15"></script><script src="app.js?v=18"></script><script src="talles.js?v=2"></script><script src="drops.js?v=1"></script><script src="visitas.js?v=1"></script><script src="armador.js?v=2"></script>
+<script src="config.js?v=15"></script><script src="app.js?v=19"></script><script src="talles.js?v=2"></script><script src="drops.js?v=1"></script><script src="visitas.js?v=1"></script><script src="armador.js?v=2"></script>
 </body></html>

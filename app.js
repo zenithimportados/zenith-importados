@@ -304,7 +304,30 @@ if (insta) {
   logo.onload = () => document.querySelectorAll(".ig svg").forEach(s => { const i = logo.cloneNode(); i.className = "ig-logo"; i.alt = ""; s.closest(".ig").classList.add("has-logo"); s.replaceWith(i); });
   logo.src = "instagram.png";
 }
+const corr = () => envOf2() && shipOk() && shipSel.type !== "moto";
+// Si eligió Correo Argentino se piden los datos del destinatario; con moto o sin cotizar queda el campo de dirección de siempre.
+function shipDataUi() {
+  const on = corr(), dom = on && shipSel.type === "D";
+  $("#ship-data").hidden = !on;
+  $("#ship-data").querySelectorAll("input,select").forEach(el => el.disabled = !on);
+  $("#home-wrap").hidden = !dom; $("#branch-wrap").hidden = !(on && !dom);
+  $("#home-wrap").querySelectorAll("input").forEach(el => el.disabled = !dom); $("#branch").disabled = !(on && !dom);
+  [["dni", on], ["email", on], ["prov", on], ["loc", on], ["calle", dom], ["num", dom], ["branch", on && !dom]].forEach(([id, r]) => $("#" + id).required = r);
+  $("#addr-wrap").hidden = !envOf2() || on; $("#address").required = envOf2() && !on; $("#address").disabled = on;
+}
+const clean = v => String(v || "").replace(/[\[\]|]/g, " ").replace(/\s+/g, " ").trim();
+function shipInfo(d) {
+  if (!corr()) return null;
+  const dni = String(d.get("dni") || "").replace(/\D/g, ""), email = clean(d.get("email")), dom = shipSel.type === "D";
+  if (!/^\d{7,8}$/.test(dni)) return { err: "Revisá el DNI: 7 u 8 números, sin puntos." };
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { err: "Revisá tu email." };
+  const r = { dni, email, cp: shipSel.cp, prov: clean(d.get("prov")), city: clean(d.get("loc")), street: dom ? clean(d.get("calle")) : null, number: dom ? clean(d.get("num")) : null, floor: dom ? clean(d.get("piso")) : null, apt: dom ? clean(d.get("depto")) : null, branch: dom ? "" : clean(d.get("branch")) };
+  if (dom && !r.number) return { err: "Falta el número de la calle." };
+  r.address = (dom ? r.street + " " + r.number + (r.floor ? ", piso " + r.floor : "") + (r.apt ? " depto " + r.apt : "") : "Sucursal: " + r.branch) + ", " + r.city + ", " + r.prov + ", CP " + r.cp;
+  r.address = r.address.slice(0, 160); return r;
+}
 function previewOrder() {
+  shipDataUi();
   $("#prev").textContent = cart.map(x => `${x.qty} x ${x.name} (${x.size}, ${x.color}) — ${money(unitPrice(x) * x.qty)}`).join("\n") + "\nTotal: " + money(sum()) + (envOf2() ? (shipCost() ? "\nEnvío (" + shipLabel(shipSel) + "): " + money(shipCost()) + "\nTotal con envío: " + money(sum() + shipCost()) : shipSel && shipSel.type === "moto" ? " (sin envío, moto a cotizar)" : " (sin envío)") : "");
 }
 const envOf2 = () => delivery === "Envío";
@@ -336,7 +359,7 @@ $("#cotizar").onclick = async () => {
   previewOrder();
 };
 $("#cp").oninput = () => { if (shipSel) { shipUi(); previewOrder(); } };
-(() => { const s = document.createElement("style"); s.textContent = ".sq-row{display:flex;gap:8px;align-items:flex-end}.sq-row label{flex:1}.sq-row button{padding:10px 12px;white-space:nowrap}.so{display:flex;gap:8px;align-items:center;margin:6px 0;font-size:.95em}"; document.head.appendChild(s); })();
+(() => { const s = document.createElement("style"); s.textContent = ".so{display:block!important;line-height:1.35}.so input{width:auto;margin:0 8px 0 0;vertical-align:middle}.sq-row{display:flex;gap:8px;align-items:flex-end}.sq-row label{flex:1}.sq-row button{padding:10px 12px;white-space:nowrap}.so{display:flex;gap:8px;align-items:center;margin:6px 0;font-size:.95em}"; document.head.appendChild(s); })();
 $("#checkout").onclick = () => {
   closeCart();
   delivery = $("#delivery").value; shipUi(); renderCart(); previewOrder();
@@ -348,12 +371,14 @@ const envOf = d => d.get("delivery") === "Envío";
 const noteOf = d => (envOf(d) ? (shipOk() ? "[Envío: " + shipLabel(shipSel) + " $" + shipSel.price + ", CP " + shipSel.cp + "] " : shipSel && shipSel.type === "moto" ? "[Envío: moto, a cotizar] " : "[Envío a cotizar] ") : "[Pago: " + d.get("pay") + "] ") + (d.get("notes") || "");
 $("#form").addEventListener("submit", async e => {
   e.preventDefault(); const d = new FormData(e.target), btn = $("#send"), msg = $("#order-msg"); msg.style.color = ""; msg.textContent = "";
+  const si = shipInfo(d); if (si && si.err) { msg.textContent = si.err; return; }
   if (!cart.length) return; btn.disabled = true; btn.textContent = "Preparando pedido…";
-  const { data, error } = await sb.rpc("create_order", { p_name: d.get("name"), p_phone: d.get("phone"), p_address: d.get("address") || "", p_delivery: d.get("delivery"), p_notes: noteOf(d), p_items: cart.map(x => ({ variant_id: x.vid, qty: x.qty })) });
+  const { data, error } = await sb.rpc("create_order", { p_name: d.get("name"), p_phone: d.get("phone"), p_address: si ? si.address : d.get("address") || "", p_delivery: d.get("delivery"), p_notes: noteOf(d), p_items: cart.map(x => ({ variant_id: x.vid, qty: x.qty })) });
+  if (!error && si) await sb.rpc("set_order_recipient", { p_id: data.id, p_name: d.get("name"), p_dni: si.dni, p_email: si.email, p_cp: si.cp, p_province: si.prov, p_city: si.city, p_street: si.street, p_number: si.number, p_floor: si.floor, p_apartment: si.apt, p_notes: si.branch ? "Sucursal: " + si.branch : null }).catch(() => {});
   btn.disabled = false; btn.textContent = "Enviar pedido por WhatsApp";
   if (error) { msg.textContent = error.message + " Revisá tu carrito."; await load(); return; }
   const lines = data.items.map((x, i) => `${i + 1}. ${x.name} - Talle ${x.size} - Color ${x.color}\n    ${x.qty} x ${money(x.price)} = ${money(x.price * x.qty)}`).join("\n");
-  const text = `*PEDIDO ZENITH IMPORTADOS* #${data.code}\n\n*Cliente:* ${d.get("name")}\n*Teléfono:* ${d.get("phone")}\n*Entrega:* ${d.get("delivery")}${envOf(d) ? " (a cotizar)" : "\n*Pago:* " + d.get("pay")}${d.get("address") ? "\n*Dirección:* " + d.get("address") : ""}\n\n*Productos:*\n${lines}\n\n*TOTAL: ${money(data.total)}*${envOf(d) ? (shipOk() ? " (productos)\n*TOTAL CON ENVÍO: " + money(data.total + shipSel.price) + "*" : " (sin envío)") : ""}${d.get("notes") ? "\n\n*Notas:* " + d.get("notes") : ""}\n\nQuedo atento/a a la confirmación de stock y al link de pago. ¡Gracias!`;
+  const text = `*PEDIDO ZENITH IMPORTADOS* #${data.code}\n\n*Cliente:* ${d.get("name")}\n*Teléfono:* ${d.get("phone")}\n*Entrega:* ${d.get("delivery")}${envOf(d) ? " (a cotizar)" : "\n*Pago:* " + d.get("pay")}${(si ? si.address : d.get("address")) ? "\n*Dirección:* " + (si ? si.address : d.get("address")) : ""}${si ? "\n*DNI:* " + si.dni + "\n*Email:* " + si.email : ""}\n\n*Productos:*\n${lines}\n\n*TOTAL: ${money(data.total)}*${envOf(d) ? (shipOk() ? " (productos)\n*TOTAL CON ENVÍO: " + money(data.total + shipSel.price) + "*" : " (sin envío)") : ""}${d.get("notes") ? "\n\n*Notas:* " + d.get("notes") : ""}\n\nQuedo atento/a a la confirmación de stock y al link de pago. ¡Gracias!`;
   const url = `https://wa.me/${Z.WHATSAPP}?text=${encodeURIComponent(text)}`;
   cart = []; save(); renderCart(); load();
   msg.style.color = "#1f6b3a"; msg.innerHTML = `Pedido #${esc(data.code)} listo. <a href="${esc(url)}" target="_blank" rel="noopener">Si WhatsApp no se abrió, tocá acá</a>. Recordá tocar “Enviar” dentro de WhatsApp.`;
